@@ -1,63 +1,81 @@
-package com.srtking11.jujutsu;
+package com.srtking11.jujutsu.network;
 
-import com.srtking11.jujutsu.network.JujutsuPackets;
+import com.srtking11.jujutsu.JujutsuMod;
 import com.srtking11.jujutsu.state.PlayerJujutsuState;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
 
-public class JujutsuClientMod implements ClientModInitializer {
-    private static final KeyBinding.Category CATEGORY =
-            KeyBinding.Category.create(Identifier.of(JujutsuMod.MOD_ID, "jujutsu"));
+public class JujutsuPackets {
 
-    private static KeyBinding toggleFormKey;
-    private static KeyBinding domainKey;
+    public record ToggleFormPayload() implements CustomPayload {
+        public static final Id<ToggleFormPayload> ID =
+                new Id<>(Identifier.of(JujutsuMod.MOD_ID, "toggle_form"));
+        public static final PacketCodec<RegistryByteBuf, ToggleFormPayload> CODEC =
+                PacketCodec.unit(new ToggleFormPayload());
 
-    @Override
-    public void onInitializeClient() {
-        toggleFormKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.jujutsu.toggle_form",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_G,
-                CATEGORY
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record DomainPayload() implements CustomPayload {
+        public static final Id<DomainPayload> ID =
+                new Id<>(Identifier.of(JujutsuMod.MOD_ID, "domain"));
+        public static final PacketCodec<RegistryByteBuf, DomainPayload> CODEC =
+                PacketCodec.unit(new DomainPayload());
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record SyncStatePayload(int fingers, boolean sukunaForm, boolean gojoDomainActive, long domainCooldownUntilMs)
+            implements CustomPayload {
+        public static final Id<SyncStatePayload> ID =
+                new Id<>(Identifier.of(JujutsuMod.MOD_ID, "sync_state"));
+        public static final PacketCodec<RegistryByteBuf, SyncStatePayload> CODEC =
+                PacketCodec.tuple(
+                        PacketCodecs.VAR_INT, SyncStatePayload::fingers,
+                        PacketCodecs.BOOL, SyncStatePayload::sukunaForm,
+                        PacketCodecs.BOOL, SyncStatePayload::gojoDomainActive,
+                        PacketCodecs.VAR_LONG, SyncStatePayload::domainCooldownUntilMs,
+                        SyncStatePayload::new
+                );
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public static void registerPayloadTypes() {
+        PayloadTypeRegistry.playC2S().register(ToggleFormPayload.ID, ToggleFormPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(DomainPayload.ID, DomainPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(SyncStatePayload.ID, SyncStatePayload.CODEC);
+    }
+
+    public static void registerServerReceivers() {
+        ServerPlayNetworking.registerGlobalReceiver(ToggleFormPayload.ID, (payload, context) ->
+                context.server().execute(() -> JujutsuMod.handleToggleForm(context.player())));
+
+        ServerPlayNetworking.registerGlobalReceiver(DomainPayload.ID, (payload, context) ->
+                context.server().execute(() -> JujutsuMod.handleDomain(context.player())));
+    }
+
+    public static void syncState(ServerPlayerEntity player, PlayerJujutsuState state) {
+        ServerPlayNetworking.send(player, new SyncStatePayload(
+                state.fingers,
+                state.sukunaForm,
+                state.gojoDomainActive,
+                state.domainCooldownUntilMs
         ));
-
-        domainKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.jujutsu.domain",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_R,
-                CATEGORY
-        ));
-
-        ClientPlayNetworking.registerGlobalReceiver(JujutsuPackets.SyncStatePayload.ID, (payload, context) ->
-                context.client().execute(() -> {
-                    MinecraftClient client = context.client();
-                    if (client.player == null) {
-                        return;
-                    }
-                    PlayerJujutsuState state = PlayerJujutsuState.get(client.player.getUuid());
-                    state.fingers = payload.fingers();
-                    state.sukunaForm = payload.sukunaForm();
-                    state.gojoDomainActive = payload.gojoDomainActive();
-                    state.domainCooldownUntilMs = payload.domainCooldownUntilMs();
-                }));
-
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) {
-                return;
-            }
-            while (toggleFormKey.wasPressed()) {
-                ClientPlayNetworking.send(new JujutsuPackets.ToggleFormPayload());
-            }
-            while (domainKey.wasPressed()) {
-                ClientPlayNetworking.send(new JujutsuPackets.DomainPayload());
-            }
-        });
     }
 }
