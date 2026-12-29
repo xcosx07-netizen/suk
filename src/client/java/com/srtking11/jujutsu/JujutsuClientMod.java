@@ -70,7 +70,7 @@ public class JujutsuPackets {
                 context.server().execute(() -> JujutsuMod.handleDomain(context.player())));
     }
 
-    public static void syncState(ServerPlayerEntity player, PlayerJujutsuState state) {
+    public static void syncState(ServerPlayerEntity player, PlayerJujutsuState.Data state) {
         ServerPlayNetworking.send(player, new SyncStatePayload(
                 state.fingers,
                 state.sukunaForm,
