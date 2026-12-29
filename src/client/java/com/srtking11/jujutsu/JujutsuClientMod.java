@@ -1,42 +1,62 @@
 package com.srtking11.jujutsu;
 
 import com.srtking11.jujutsu.network.JujutsuPackets;
+import com.srtking11.jujutsu.state.PlayerJujutsuState;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class JujutsuClientMod implements ClientModInitializer {
-    public static KeyBinding TOGGLE_SUKUNA_KEY;
-    public static KeyBinding DOMAIN_KEY;
+    private static final KeyBinding.Category CATEGORY =
+            KeyBinding.Category.create(Identifier.of(JujutsuMod.MOD_ID, "jujutsu"));
+
+    private static KeyBinding toggleFormKey;
+    private static KeyBinding domainKey;
 
     @Override
     public void onInitializeClient() {
-        TOGGLE_SUKUNA_KEY = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.jujutsu.toggle_sukuna",
+        toggleFormKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.jujutsu.toggle_form",
                 InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_R,
-                "category.jujutsu.main"
+                GLFW.GLFW_KEY_G,
+                CATEGORY
         ));
 
-        DOMAIN_KEY = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        domainKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.jujutsu.domain",
                 InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_X,
-                "category.jujutsu.main"
+                GLFW.GLFW_KEY_R,
+                CATEGORY
         ));
 
-        JujutsuPackets.registerClientReceivers();
+        ClientPlayNetworking.registerGlobalReceiver(JujutsuPackets.SyncStatePayload.ID, (payload, context) ->
+                context.client().execute(() -> {
+                    MinecraftClient client = context.client();
+                    if (client.player == null) {
+                        return;
+                    }
+                    PlayerJujutsuState state = PlayerJujutsuState.get(client.player.getUuid());
+                    state.fingers = payload.fingers();
+                    state.sukunaForm = payload.sukunaForm();
+                    state.gojoDomainActive = payload.gojoDomainActive();
+                    state.domainCooldownUntilMs = payload.domainCooldownUntilMs();
+                }));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) return;
-            while (TOGGLE_SUKUNA_KEY.wasPressed()) {
-                JujutsuPackets.sendToggleForm();
+            if (client.player == null) {
+                return;
             }
-            while (DOMAIN_KEY.wasPressed()) {
-                JujutsuPackets.sendDomain();
+            while (toggleFormKey.wasPressed()) {
+                ClientPlayNetworking.send(new JujutsuPackets.ToggleFormPayload());
+            }
+            while (domainKey.wasPressed()) {
+                ClientPlayNetworking.send(new JujutsuPackets.DomainPayload());
             }
         });
     }
