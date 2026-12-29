@@ -77,7 +77,7 @@ public class JujutsuMod implements ModInitializer {
     public static void handleToggleForm(ServerPlayerEntity player) {
         var state = PlayerJujutsuState.get(player.getUuid());
         state.toggleForm();
-        player.sendMessage(Text.literal(state.sukunaForm ? "§cSukuna Form: ON" : "§aSukuna Form: OFF"), true);
+        player.sendMessage(Text.literal(state.sukunaForm ? "Sukuna Form: ON" : "Sukuna Form: OFF"), true);
         JujutsuPackets.syncState(player, state);
     }
 
@@ -86,7 +86,7 @@ public class JujutsuMod implements ModInitializer {
         long now = System.currentTimeMillis();
         if (now < state.domainCooldownUntilMs) {
             long sec = (state.domainCooldownUntilMs - now) / 1000L + 1L;
-            player.sendMessage(Text.literal("§eDomain Cooldown: " + sec + "s"), true);
+            player.sendMessage(Text.literal("Domain Cooldown: " + sec + "s"), true);
             return;
         }
 
@@ -98,10 +98,10 @@ public class JujutsuMod implements ModInitializer {
         if (player.getServerWorld() instanceof ServerWorld world) {
             if (gojo) {
                 world.playSound(null, player.getBlockPos(), JujutsuSounds.GOJO_DOMAIN_JP, SoundCategory.PLAYERS, 1.5f, 1.0f);
-                player.sendMessage(Text.literal("§b領域展開 — Unlimited Void"), true);
+                player.sendMessage(Text.literal("Ryoiki Tenkai - Unlimited Void"), true);
             } else {
                 world.playSound(null, player.getBlockPos(), JujutsuSounds.SUKUNA_DOMAIN_JP, SoundCategory.PLAYERS, 1.6f, 0.95f);
-                player.sendMessage(Text.literal("§4領域展開 — Malevolent Shrine"), true);
+                player.sendMessage(Text.literal("Ryoiki Tenkai - Malevolent Shrine"), true);
             }
         }
 
