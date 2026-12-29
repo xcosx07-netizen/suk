@@ -44,8 +44,8 @@ public class JujutsuPackets {
         public static final PacketCodec<RegistryByteBuf, SyncStatePayload> CODEC =
                 PacketCodec.tuple(
                         PacketCodecs.VAR_INT, SyncStatePayload::fingers,
-                        PacketCodecs.BOOL, SyncStatePayload::sukunaForm,
-                        PacketCodecs.BOOL, SyncStatePayload::gojoDomainActive,
+                        PacketCodecs.BOOLEAN, SyncStatePayload::sukunaForm,
+                        PacketCodecs.BOOLEAN, SyncStatePayload::gojoDomainActive,
                         PacketCodecs.VAR_LONG, SyncStatePayload::domainCooldownUntilMs,
                         SyncStatePayload::new
                 );
